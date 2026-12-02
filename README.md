@@ -13,7 +13,7 @@ Use `./mvnw` below, or `mvn` with Maven 3.9.x installed.
 
 ## Run locally
 
-Complete [Common's first-time Keycloak setup](../rent-flow-common/README.md#setup),
+Complete [Common's first-time infrastructure setup](../rent-flow-common/README.md#setup),
 including the `127.0.0.1 auth.rentflow.test` hosts entry. Then, from this repository:
 
 ```bash
@@ -23,6 +23,7 @@ export SPRING_PROFILES_ACTIVE='local'
 export SPRING_DATASOURCE_URL='jdbc:postgresql://localhost:5432/rentflow'
 export SPRING_DATASOURCE_USERNAME='inventory'
 export SPRING_DATASOURCE_PASSWORD='inventory-local'
+export INVENTORY_KAFKA_CONFIG_DIR="$(cd ../rent-flow-common && pwd)/.secrets/infrastructure/ide/inventory"
 ./mvnw -B -ntp spring-boot:run
 ```
 
@@ -31,7 +32,7 @@ These are development-only database defaults. Match any overridden ports or cred
 The local profile supplies the Keycloak issuer/JWKS URLs and enables Swagger.
 
 For IntelliJ IDEA, run `com.rentflow.InventoryApplication` with Java 25, the repository as the
-working directory, the `local` profile, and the three datasource environment variables above.
+working directory, and the environment above. Set `KAFKA_BOOTSTRAP_SERVERS` for a custom host port.
 
 Stop shared infrastructure while keeping its data:
 
@@ -43,10 +44,10 @@ Stop shared infrastructure while keeping its data:
 
 For the complete service stack, use [Common's secured stack setup](../rent-flow-common/README.md#setup).
 
-This repository's [compose.yaml](compose.yaml) starts Inventory and PostgreSQL only. Before
-starting it, set `INVENTORY_JWT_ISSUER` and `INVENTORY_JWT_JWKS` to the trusted issuer and its
-JWKS endpoint. They must be reachable from the container. Using Common's Keycloak requires a
-network override; this Compose project does not join Common's network automatically.
+Standalone Compose starts Inventory and PostgreSQL and joins Common's secured Kafka network.
+Set `INVENTORY_JWT_ISSUER` and `INVENTORY_JWT_JWKS` to a trusted issuer and JWKS endpoint reachable
+from the container. For a custom Common project or state directory, set `RENTFLOW_KAFKA_NETWORK`
+to its messaging network and `INVENTORY_KAFKA_RECIPIENT_DIR` to its `runtime/inventory` directory.
 
 ```bash
 docker compose up --build --detach --wait
@@ -56,23 +57,6 @@ docker compose logs --follow inventory
 `INVENTORY_PORT` and `POSTGRES_PORT` override the default host ports `8080` and `5432`.
 Stop with `docker compose down`; add `--volumes` only to permanently delete the database.
 Do not run this database alongside Common's PostgreSQL on the same host port.
-
-## Secured Kafka fixture
-
-Start a [Common Kafka fixture](../rent-flow-common/SECURITY_SPEC.md#21-secured-kafka-fixture).
-In your IDE or shell, use `SPRING_PROFILES_ACTIVE=local,kafka-secured`, set
-`KAFKA_BOOTSTRAP_SERVERS=localhost:<fixture-port>`, and point `INVENTORY_KAFKA_CONFIG_DIR`
-to the fixture's `kafka/fixture/ide/inventory` directory under its private state.
-
-For standalone Compose, keep the issuer and database settings above and set:
-
-```bash
-export INVENTORY_KAFKA_RECIPIENT_DIR="$INFRASTRUCTURE_STATE_DIR/kafka/fixture/inventory"
-export INVENTORY_KAFKA_FIXTURE_NETWORK="<fixture-project>_messaging"
-docker compose -f compose.yaml -f compose.kafka-secured.yaml up --build --detach --wait
-```
-
-The secured profile uses the fixture's topics. Use `local` alone with the current Common stack.
 
 ## Configuration
 
@@ -143,9 +127,7 @@ for request/response details.
 ## Cancellation processing
 
 Inventory consumes `rentflow.reservation.cancelled.v1` and releases reserved equipment
-asynchronously. Reservation's local profile creates the source topic; Inventory's local profile
-creates `rentflow.inventory.reservation-cancellation.dlt.v1` for the legacy local setup.
-With `kafka-secured`, provision both topics before startup.
+asynchronously. Common provisions that topic and `rentflow.inventory.reservation-cancellation.dlt.v1`.
 
 See the [event and topic contract](.specs/async-reservation-cancellation/design.md#2-kafka-contract),
 [consumer configuration](.specs/async-reservation-cancellation/design.md#4-inventory-processing-design),
@@ -171,10 +153,11 @@ Metric definitions, trace/log behavior, and monitoring guidance live in the
 
 ## Build and verify
 
-To include the secured broker test in `mvn -B -ntp clean verify`, set
-`INVENTORY_KAFKA_FIXTURE_PROJECT` to the disposable fixture's project name,
-`INVENTORY_KAFKA_FIXTURE_BOOTSTRAP_SERVERS` to its host Kafka address, and
-`INVENTORY_KAFKA_CONFIG_DIR` to its IDE config directory. The test restarts that fixture's broker.
+To include the secured broker test, provision a disposable Common Compose project named
+`rentflow-kafka-test-<name>` with its own infrastructure state and Kafka port. Set
+`RENTFLOW_KAFKA_TEST_PROJECT`, `RENTFLOW_KAFKA_TEST_BOOTSTRAP_SERVERS`, and
+`INVENTORY_KAFKA_CONFIG_DIR` to its project name, host address, and `ide/inventory` path.
+The test restarts that broker.
 
 Docker must be running for the PostgreSQL and Kafka Testcontainers suites:
 

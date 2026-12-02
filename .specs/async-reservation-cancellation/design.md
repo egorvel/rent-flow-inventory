@@ -578,29 +578,15 @@ added.
 
 ### 7.1 Local and test topology
 
-Automatic topic creation remains disabled. Reservation will own source-topic creation for local
-cross-service development when its producer feature is implemented. Inventory owns a conditional
-`@Profile("local")` `NewTopic` declaration for its DLT. Until the producer exists, Inventory is
-allowed to wait for source-topic metadata rather than failing application startup.
+Common provisions the cancellation and DLT topics through `local-kafka.sh policy apply` before
+starting Inventory. The `local` profile requires its own SCRAM-SHA-512 credential and PEM trust
+files, verifies the broker hostname, and disables client-side automatic topic creation. Common
+Compose supplies those files and `KAFKA_BOOTSTRAP_SERVERS=rentflow-kafka:19092`. Standalone Compose
+uses the same recipient files and Common messaging network. IDE runs use the host listener and
+`INVENTORY_KAFKA_CONFIG_DIR` pointing to the generated IDE config tree.
 
-Inventory integration tests explicitly create both three-partition topics before starting the
-listener. They do not depend on the common Compose broker and use isolated topic/group names when
-test isolation requires it.
-
-`rent-flow-common/compose.yaml` adds the following to Inventory when implementation begins:
-
-```yaml
-environment:
-  KAFKA_BOOTSTRAP_SERVERS: rentflow-kafka:19092
-  SPRING_PROFILES_ACTIVE: local
-depends_on:
-  rentflow-kafka:
-    condition: service_healthy
-```
-
-Reservation receives equivalent broker wiring only with its separate producer implementation.
-Common retains ownership of the broker image, KRaft topology, listeners, volume, and health check;
-feature topic names and consumer behavior remain service-owned.
+Testcontainers tests provision both three-partition topics explicitly. Secured integration tests
+run against a disposable Common project using the normal provisioned broker configuration.
 
 ### 7.2 Production provisioning
 
@@ -612,9 +598,8 @@ provisions the settings from §2.4 before services start and grants least-privil
 | Reservation | Write/describe | None | None |
 | Inventory | Read/describe | Write/describe | Read for its exact group |
 
-The local plaintext broker is not a production template. TLS, authentication, credential
-distribution, ACL provisioning, broker/controller sizing, storage, capacity, monitoring, and
-disaster recovery remain platform concerns.
+Local Compose enforces TLS, authentication and scoped ACLs. Production supplies its own
+credentials, provisioning, sizing, storage, monitoring and disaster recovery.
 
 ## 8. Observability and documentation
 
@@ -696,9 +681,8 @@ source metadata. Apply ../observability/design.md §3 to ordinary exception and 
 no blanket throwable-message or SQL-text redactor is required. Malformed-input rejection messages
 do not retain the raw key/value or a parsing exception that echoes those bytes.
 
-The local broker remains plaintext and host-loopback-bound as documented by `rent-flow-common`.
-Production encryption, authentication, authorization, ACLs, and secret rotation are platform
-requirements from §7.2, not application credentials embedded in this repository.
+The secured local broker publishes only on host loopback and uses file-backed client credentials.
+Platform provisioning supplies production credentials and manages their lifecycle as described in §7.2.
 
 ## 11. Verification strategy
 

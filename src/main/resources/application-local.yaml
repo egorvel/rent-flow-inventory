@@ -1,4 +1,12 @@
 spring:
+  config:
+    import: "optional:configtree:${INVENTORY_KAFKA_CONFIG_DIR:./.secrets/kafka}/"
+  kafka:
+    admin:
+      auto-create: false
+    consumer:
+      properties:
+        allow.auto.create.topics: false
   security:
     oauth2:
       resourceserver:

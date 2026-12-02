@@ -1,3 +1,9 @@
+x-kafka-file: &kafka-file
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
 services:
   rentflow-postgres:
     image: postgres:18.4-alpine
@@ -23,7 +29,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    networks: [default, kafka]
     environment:
+      INVENTORY_KAFKA_CONFIG_DIR: /run/kafka-config
+      KAFKA_BOOTSTRAP_SERVERS: rentflow-kafka:19092
       MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
       SPRING_PROFILES_ACTIVE: local
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${INVENTORY_JWT_ISSUER:-}
@@ -31,11 +40,38 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://rentflow-postgres:5432/${POSTGRES_DB:-rentflow}
       SPRING_DATASOURCE_USERNAME: ${INVENTORY_DB_USER:-inventory}
       SPRING_DATASOURCE_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory-local}
+    volumes:
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/spring.kafka.properties.security.protocol
+        target: /run/kafka-config/spring.kafka.properties.security.protocol
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/spring.kafka.properties.sasl.mechanism
+        target: /run/kafka-config/spring.kafka.properties.sasl.mechanism
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/spring.kafka.properties.sasl.jaas.config
+        target: /run/kafka-config/spring.kafka.properties.sasl.jaas.config
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/spring.kafka.properties.ssl.truststore.type
+        target: /run/kafka-config/spring.kafka.properties.ssl.truststore.type
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/spring.kafka.properties.ssl.truststore.location
+        target: /run/kafka-config/spring.kafka.properties.ssl.truststore.location
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/spring.kafka.properties.ssl.endpoint.identification.algorithm
+        target: /run/kafka-config/spring.kafka.properties.ssl.endpoint.identification.algorithm
+      - <<: *kafka-file
+        source: ${INVENTORY_KAFKA_RECIPIENT_DIR:-../rent-flow-common/.secrets/infrastructure/runtime/inventory}/ca.pem
+        target: /run/kafka-client/ca.pem
     depends_on:
       rentflow-postgres:
         condition: service_healthy
     ports:
       - "${INVENTORY_PORT:-8080}:8080"
+
+networks:
+  kafka:
+    external: true
+    name: ${RENTFLOW_KAFKA_NETWORK:-rent-flow-common_messaging}
 
 volumes:
   rentflow-postgres-data:

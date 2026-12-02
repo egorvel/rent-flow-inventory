@@ -279,9 +279,8 @@ AC4.1-AC4.4, AC4.6-AC4.7; `design.md` §1.3, §2, §4.1-§4.2, §4.6,
 - Add `InventoryKafkaConfig` with one `DefaultErrorHandler`, exact retry classification and
   exponential backoff, a byte-array `DeadLetterPublishingRecoverer`, confirmed-send handling,
   stable DLT headers, failure logging, and bounded Micrometer counters.
-- Add the local-profile DLT `NewTopic` declaration with the exact three-partition retention policy.
-  Inventory declares no source-topic bean, automatic replay listener, result producer, or feature
-  flag.
+- Record the DLT contract with the exact three-partition retention policy. Common provisions
+  the DLT and source topics. Manual replay remains an operator operation.
 - Add unit/configuration tests and Kafka/PostgreSQL Testcontainers coverage. The listener and its
   complete retry/DLT path land together; there is no intermediate commit containing an unsafe
   consumer.
@@ -352,26 +351,17 @@ AC4.1-AC4.4, AC4.6-AC4.7; `design.md` §1.3, §2, §4.1-§4.2, §4.6,
 
 **Scope.**
 
-- Update only the Inventory service in `compose.yaml` with
-  `KAFKA_BOOTSTRAP_SERVERS=rentflow-kafka:19092`, the `local` Spring profile, and a healthy-Kafka
-  dependency while preserving its existing PostgreSQL dependency and credentials.
-- Extend `scripts/container-smoke-test.sh` to create the source topic explicitly as test
-  infrastructure, publish a correctly keyed version-1 cancellation event, and verify Inventory's
-  asynchronous release and duplicate suppression through public behavior. Do not add source-topic
-  creation to Compose or Inventory.
-- Preserve the common broker's Apache Kafka 4.3.1 KRaft topology, listeners, loopback host binding,
-  volume, health check, and disabled automatic topic creation. Do not modify unrelated services or
-  user-owned untracked Kafka notes.
+- Configure Inventory in Common Compose with `KAFKA_BOOTSTRAP_SERVERS=rentflow-kafka:19092`,
+  its local Kafka credential and CA files, the `local` profile, and a dependency on provisioned,
+  healthy Kafka. Preserve its PostgreSQL connection.
+- Verify asynchronous release and duplicate suppression from a correctly keyed version-1 event.
 
 **DoD.**
 
-- `docker compose config --quiet` succeeds and resolves Inventory's bootstrap address to the
-  internal listener without exposing credentials or changing the host listener.
-- Compose starts Inventory only after both PostgreSQL and Kafka are healthy; the Inventory
-  container activates `local`, creates its DLT explicitly, and does not create the source topic.
-- The smoke harness explicitly creates the three-partition, seven-day source topic as a test
-  fixture and verifies the Inventory-created DLT has three partitions and 30-day delete retention.
-  Broker auto-creation remains false.
+- `docker compose config --quiet` succeeds and resolves Inventory's internal bootstrap address.
+- Inventory starts after PostgreSQL and provisioned Kafka are healthy. Common provisions the
+  three-partition, seven-day source topic and the three-partition, 30-day DLT. Kafka auto-creation
+  remains disabled.
 - The smoke harness creates a dedicated `RESERVED` item, publishes the exact JSON value with the
   exact case-sensitive serial key, polls boundedly until the public Inventory API reports
   `AVAILABLE`, and proves one `RESERVED`-to-`AVAILABLE` history entry is visible.

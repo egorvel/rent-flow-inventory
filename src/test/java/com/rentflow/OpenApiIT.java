@@ -12,8 +12,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.rentflow.config.SecuredKafkaConfigurationValidator;
 import com.rentflow.dto.InventoryItemDTO;
 import com.rentflow.support.PostgresIntegrationTest;
 
@@ -31,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @org.springframework.test.context.ActiveProfiles({"test", "local"})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class OpenApiIT extends PostgresIntegrationTest {
+    @MockitoBean
+    private SecuredKafkaConfigurationValidator kafkaConfiguration;
 
     private static final Set<String> INVENTORY_FIELDS = Set.of("serialNumber", "type", "name", "status");
     private static final Set<String> INVENTORY_STATUSES =

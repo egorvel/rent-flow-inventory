@@ -52,19 +52,16 @@ import static org.mockito.Mockito.doThrow;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = "inventory.kafka.reservation-cancellation.retry.initial-backoff=100ms")
-@ActiveProfiles({"test", "local", "kafka-secured"})
-@EnabledIfEnvironmentVariable(
-        named = "INVENTORY_KAFKA_FIXTURE_PROJECT",
-        matches = "rentflow-kafka-fixture-[a-z0-9][a-z0-9-]*")
+@ActiveProfiles({"test", "local"})
+@EnabledIfEnvironmentVariable(named = "RENTFLOW_KAFKA_TEST_PROJECT", matches = "rentflow-kafka-test-[a-z0-9][a-z0-9-]*")
 class InventorySecuredKafkaIT extends PostgresIntegrationTest {
     private static final String TOPIC = "rentflow.reservation.cancelled.v1";
     private static final String DLT = "rentflow.inventory.reservation-cancellation.dlt.v1";
     private static final String GROUP = "rentflow.inventory.reservation-cancellation.v1";
 
     @DynamicPropertySource
-    static void fixtureBootstrap(DynamicPropertyRegistry registry) {
-        registry.add(
-                "spring.kafka.bootstrap-servers", () -> System.getenv("INVENTORY_KAFKA_FIXTURE_BOOTSTRAP_SERVERS"));
+    static void testBrokerBootstrap(DynamicPropertyRegistry registry) {
+        registry.add("spring.kafka.bootstrap-servers", () -> System.getenv("RENTFLOW_KAFKA_TEST_BOOTSTRAP_SERVERS"));
     }
 
     @Autowired
@@ -122,7 +119,7 @@ class InventorySecuredKafkaIT extends PostgresIntegrationTest {
             assertThat(duplicate.partition()).isEqualTo(original.partition());
 
             assertDeliveredToDlt(producer, monitor);
-            restartFixtureBroker();
+            restartTestBroker();
             String afterRestart = reserveItem();
             UUID recoveredEvent = UUID.randomUUID();
             RecordMetadata recovered = send(producer, afterRestart, cancellation(recoveredEvent, afterRestart));
@@ -168,8 +165,8 @@ class InventorySecuredKafkaIT extends PostgresIntegrationTest {
         throw new AssertionError("Inventory did not commit the cancellation offset");
     }
 
-    private static void restartFixtureBroker() {
-        String project = System.getenv("INVENTORY_KAFKA_FIXTURE_PROJECT");
+    private static void restartTestBroker() {
+        String project = System.getenv("RENTFLOW_KAFKA_TEST_PROJECT");
         DockerClient docker = DockerClientFactory.instance().client();
         String id =
                 docker.inspectContainerCmd(project + "-rentflow-kafka-1").exec().getId();
@@ -184,7 +181,7 @@ class InventorySecuredKafkaIT extends PostgresIntegrationTest {
 
     private static Map<String, Object> clientProperties(String identity) throws IOException {
         Path directory = Path.of(System.getenv("INVENTORY_KAFKA_CONFIG_DIR"))
-                .resolve("../../client")
+                .resolve("../../cli")
                 .normalize();
         Properties file = new Properties();
         try (Reader reader = Files.newBufferedReader(directory.resolve(identity + ".properties"))) {
@@ -192,8 +189,7 @@ class InventorySecuredKafkaIT extends PostgresIntegrationTest {
         }
         Map<String, Object> settings = new HashMap<>();
         file.forEach((key, value) -> settings.put(key.toString(), value));
-        settings.put("ssl.truststore.location", directory.resolve("ca.pem").toString());
-        settings.put("bootstrap.servers", System.getenv("INVENTORY_KAFKA_FIXTURE_BOOTSTRAP_SERVERS"));
+        settings.put("bootstrap.servers", System.getenv("RENTFLOW_KAFKA_TEST_BOOTSTRAP_SERVERS"));
         return settings;
     }
 
