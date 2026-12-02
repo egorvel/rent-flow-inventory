@@ -122,7 +122,7 @@ public class InventoryKafkaConfig {
     }
 
     @Bean
-    @Profile("local")
+    @Profile("local & !kafka-secured")
     NewTopic reservationCancellationDeadLetterTopic(ReservationCancellationProperties properties) {
         return TopicBuilder.name(properties.deadLetterTopic())
                 .partitions(3)

@@ -1,0 +1,9 @@
+spring:
+  config:
+    import: "configtree:${INVENTORY_KAFKA_CONFIG_DIR}/"
+  kafka:
+    admin:
+      auto-create: false
+    consumer:
+      properties:
+        allow.auto.create.topics: false
